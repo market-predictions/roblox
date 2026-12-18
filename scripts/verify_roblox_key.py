@@ -18,6 +18,12 @@ def assess(data):
             and data.get("enabled") is True
             and data.get("expired") is False)
 
+def assess_scope(data):
+    # Official scope catalog: legacy-universe:manage, no resource target.
+    scopes = data.get("scopes") if isinstance(data, dict) else None
+    return (isinstance(scopes, list) and len(scopes) == 1
+            and scopes[0] == {"name": "legacy-universe", "operations": ["manage"]})
+
 def main():
     key = os.environ.get("ROBLOX_PROVISIONING_API_KEY")
     if not key:
@@ -33,7 +39,9 @@ def main():
         raise SystemExit("Introspection failed; no response details logged") from None
     if not passed:
         raise SystemExit("Identity or validity not verified")
-    print("Expected authorized user and key validity verified; scopes not verified")
+    if not assess_scope(data):
+        raise SystemExit("Expected exclusive management scope not verified")
+    print("Expected authorized user, key validity and exclusive management scope verified; creation authorization not proven")
 
 if __name__ == "__main__":
     main()
