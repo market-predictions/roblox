@@ -14,7 +14,11 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 def assess_expiration(data):
     # Conservative local policy: require an explicit future UTC expiry.
-    value = data.get('expirationTimeUtc')
+    # Creator Hub and Open Cloud release announcement use different names.
+    fields = [data[k] for k in ('expirationTimeUtc', 'expirationUtcTime') if k in data]
+    if not fields or any(value != fields[0] for value in fields):
+        return False
+    value = fields[0]
     if not isinstance(value, str):
         return False
     try:
@@ -23,14 +27,20 @@ def assess_expiration(data):
     except (ValueError, OverflowError):
         return False
 
-def assess(data):
+def identity_checks(data):
     if not isinstance(data, dict):
-        return False
-    return (type(data.get("authorizedUserId")) is int
-            and data["authorizedUserId"] == EXPECTED_USER
-            and data.get("enabled") is True
-            and data.get("expired") is False
-            and assess_expiration(data))
+        return {"response_object": False}
+    user = data.get("authorizedUserId")
+    return {
+        "authorized_user": (type(user) is int and user == EXPECTED_USER)
+                           or (type(user) is str and user == str(EXPECTED_USER)),
+        "enabled": data.get("enabled") is True,
+        "not_expired": data.get("expired") is False,
+        "future_expiration": assess_expiration(data),
+    }
+
+def assess(data):
+    return all(identity_checks(data).values())
 
 def assess_scope(data):
     # Official scope catalog: legacy-universe:manage, no resource target.
@@ -63,7 +73,8 @@ def main():
     except Exception:
         raise SystemExit("Introspection failed: unexpected error; no response details logged") from None
     if not passed:
-        raise SystemExit("Identity or validity not verified")
+        failed = ", ".join(name for name, ok in identity_checks(data).items() if not ok)
+        raise SystemExit("Identity or validity not verified: " + failed)
     if not assess_scope(data):
         raise SystemExit("Expected exclusive management scope not verified")
     print("Expected authorized user, key validity and exclusive management scope verified; creation authorization not proven")

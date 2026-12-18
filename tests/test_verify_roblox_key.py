@@ -67,3 +67,22 @@ class VerifyTests(unittest.TestCase):
                 with self.assertRaisesRegex(SystemExit, category + '; no response details logged'):
                     v.main()
                 opener.return_value.open.assert_called_once()
+
+    def test_schema_variants(self):
+        good = dict(authorizedUserId=12222313988, enabled=True, expired=False,
+                    expirationUtcTime='2099-01-01T00:00:00.1270000Z')
+        self.assertTrue(v.assess(good))
+        self.assertTrue(v.assess(good | {"authorizedUserId": "12222313988"}))
+        for user in (True, 12222313988.0, "012222313988", "CANARY"):
+            self.assertFalse(v.assess(good | {"authorizedUserId": user}))
+        self.assertFalse(v.assess(good | {"expirationTimeUtc": "2000-01-01T00:00:00Z"}))
+        self.assertTrue(v.assess(good | {"expirationTimeUtc": good["expirationUtcTime"]}))
+
+    def test_safe_predicate_diagnostics(self):
+        import json
+        with patch.dict("os.environ", {"ROBLOX_PROVISIONING_API_KEY":"CANARY"}, clear=True), patch("urllib.request.build_opener") as opener:
+            opener.return_value.open.return_value.__enter__.return_value.read.return_value = json.dumps({"authorizedUserId":"CANARY","enabled":True,"expired":False}).encode()
+            with self.assertRaises(SystemExit) as exc:
+                v.main()
+            self.assertEqual(str(exc.exception), "Identity or validity not verified: authorized_user, future_expiration")
+            opener.return_value.open.assert_called_once()
