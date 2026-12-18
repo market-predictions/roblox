@@ -1,10 +1,13 @@
 import unittest
+import io
+import contextlib
+import urllib.error
 from unittest.mock import patch
 from scripts import verify_roblox_key as v
 
 class VerifyTests(unittest.TestCase):
     def test_identity(self):
-        good = dict(authorizedUserId=12222313988, enabled=True, expired=False)
+        good = dict(authorizedUserId=12222313988, enabled=True, expired=False, expirationTimeUtc='2099-01-01T00:00:00Z')
         self.assertTrue(v.assess(good))
         for change in (dict(authorizedUserId=1), dict(enabled=False), dict(expired=True), dict(expired=None)):
             self.assertFalse(v.assess(good | change))
@@ -25,7 +28,7 @@ class VerifyTests(unittest.TestCase):
     def test_request(self):
         with patch.dict("os.environ", {"ROBLOX_PROVISIONING_API_KEY":"fake"}, clear=True), patch("urllib.request.build_opener") as opener:
             response = opener.return_value.open.return_value.__enter__.return_value
-            response.read.return_value = b'{"authorizedUserId":12222313988,"enabled":true,"expired":false,"scopes":[{"name":"legacy-universe","operations":["manage"]}]}'
+            response.read.return_value = b'{"authorizedUserId":12222313988,"enabled":true,"expired":false,"expirationTimeUtc":"2099-01-01T00:00:00Z","scopes":[{"name":"legacy-universe","operations":["manage"]}]}'
             v.main()
             request = opener.return_value.open.call_args.args[0]
             self.assertEqual(request.full_url, v.URL)
@@ -38,3 +41,28 @@ class VerifyTests(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, "no response details logged"):
                 v.main()
             opener.return_value.open.assert_called_once()
+
+    def test_expiration(self):
+        for value in (None, '', 'bad', '2000-01-01T00:00:00Z', '2099-01-01T00:00:00', '2099-01-01T00:00:00+01:00'):
+            self.assertFalse(v.assess_expiration({'expirationTimeUtc': value}))
+        self.assertTrue(v.assess_expiration({'expirationTimeUtc': '2099-01-01T00:00:00Z'}))
+
+    def test_redirect_handler(self):
+        self.assertIsNone(v.NoRedirect().redirect_request(None, None, 302, '', {}, 'https://example.com'))
+
+    def test_negative_network_cases(self):
+        for failure in [urllib.error.HTTPError(v.URL, code, 'CANARY', {}, None) for code in (302, 401, 403, 429, 500)]:
+            with self.subTest(code=failure.code), patch.dict('os.environ', {'ROBLOX_PROVISIONING_API_KEY':'CANARY'}, clear=True), patch('urllib.request.build_opener') as opener, contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()) as err:
+                opener.return_value.open.side_effect = failure
+                with self.assertRaises(SystemExit) as exc:
+                    v.main()
+                self.assertNotIn('CANARY', str(exc.exception) + out.getvalue() + err.getvalue())
+                opener.return_value.open.assert_called_once()
+
+    def test_invalid_and_oversized_response(self):
+        for raw in (b'CANARY', b'{}' + b' ' * 65535):
+            with patch.dict('os.environ', {'ROBLOX_PROVISIONING_API_KEY':'CANARY'}, clear=True), patch('urllib.request.build_opener') as opener:
+                opener.return_value.open.return_value.__enter__.return_value.read.return_value = raw
+                with self.assertRaisesRegex(SystemExit, 'no response details logged'):
+                    v.main()
+                opener.return_value.open.assert_called_once()
