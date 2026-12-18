@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 import json
 import os
 import urllib.request
+import urllib.error
 
 URL = "https://apis.roblox.com/api-keys/v1/introspect"
 EXPECTED_USER = 12222313988
@@ -48,11 +49,19 @@ def main():
         with urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect()).open(request, timeout=20) as response:
             raw = response.read(65537)
             if len(raw) > 65536:
-                raise ValueError('Response too large')
+                raise SystemExit('Introspection failed: response too large; no response details logged')
             data = json.loads(raw)
         passed = assess(data)
+    except urllib.error.HTTPError as error:
+        code = error.code
+        category = str(code) if type(code) is int and 300 <= code <= 599 else "other"
+        raise SystemExit(f"Introspection failed: HTTP {category}; no response details logged") from None
+    except (urllib.error.URLError, TimeoutError, OSError):
+        raise SystemExit("Introspection failed: transport; no response details logged") from None
+    except (json.JSONDecodeError, UnicodeError):
+        raise SystemExit("Introspection failed: invalid JSON; no response details logged") from None
     except Exception:
-        raise SystemExit("Introspection failed; no response details logged") from None
+        raise SystemExit("Introspection failed: unexpected error; no response details logged") from None
     if not passed:
         raise SystemExit("Identity or validity not verified")
     if not assess_scope(data):
