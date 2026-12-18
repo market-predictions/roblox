@@ -51,3 +51,23 @@ missing evidence or any ambiguous state blocks launch. Never delete or reset it.
 6. Verify owner, universe, root place and private status. Upload and deployment
    remain separately blocked. Activation requires a new independent review
    and explicit owner authorization.
+
+## Can creation precede the first DEV universe?
+
+The [official target rules](https://create.roblox.com/docs/cloud/reference/scopes)
+allow a user-owned API key to omit the top-level universe selection. This is
+broad access across personal experiences and permitted group experiences.
+The [scope list](https://create.roblox.com/docs/cloud/reference/scopes.md)
+maps creation to universe:write. The reviewed operation declares an empty
+targetResourceSpecifier, not a required existing universe ID.
+
+This supports a documented bootstrap path, not proof of an effective grant.
+Do not infer an unrestricted grant from missing introspection fields.
+The previously observed legacy-universe:manage grant is insufficient evidence.
+Do not expand the existing key or create another key as part of this PR.
+
+First inspect Creator Hub permission labels and target options without saving
+changes. Record only scope, owner and target class. Never record the key.
+If broad access is the only option, require explicit acceptance of its reach
+and a short-lived isolated credential with revocation after the attempt.
+If the UI requires an existing target or the scope is unavailable, stop.

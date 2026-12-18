@@ -15,3 +15,4 @@ jobs:
           persist-credentials: false
       - run: python3 -m unittest discover -s tests -p 'test_provision_dev.py'
       - run: python3 -m unittest discover -s tests -p 'test_create_dev_candidate.py' -v
+      - run: python3 -m unittest docs.activation.test_check_spec -v

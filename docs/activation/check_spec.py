@@ -14,7 +14,7 @@ def check(spec):
     if not (
         op["operationId"] == "Places_CreateUniverse"
         and {"roblox-api-key": []} in op["security"]
-        and any(s["name"] == "universe:write" for s in op["x-roblox-scopes"])
+        and op["x-roblox-scopes"] == [{"name": "universe:write", "targetResourceSpecifier": ""}]
         and not any(p.get("required") for p in op.get("parameters", []))
         and {"$ref": prefix + request} in body.get("allOf", [body])
         and result["$ref"] == prefix + response
