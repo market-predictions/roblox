@@ -29,7 +29,7 @@ class ProvisionTests(unittest.TestCase):
             network.return_value.open.assert_called_once()
             req = network.return_value.open.call_args.args[0]
             self.assertEqual(req.get_method(), "POST")
-            self.assertEqual(json.loads(req.data), {"templatePlaceId": 123})
+            self.assertEqual(json.loads(req.data), {"templatePlaceIdToUse": 123})
 
     def test_uncertain_failure_no_retry(self):
         with patch.dict(os.environ, self.env, clear=True), patch("urllib.request.build_opener") as network:
