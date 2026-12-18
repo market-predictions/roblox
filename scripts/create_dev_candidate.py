@@ -7,7 +7,11 @@ from scripts.verify_roblox_key import NoRedirect
 
 URL = "https://apis.roblox.com/universes/v1/universes/create"
 
-def main():
+ATTEMPT_REF = "refs/tags/provision-dev-12222313988-attempted"
+
+
+def main(*, create_ref=None):
+    """Inactive until a trusted atomic create-only ref store is supplied."""
     if os.environ.get("CONFIRM") != "CREATE_ONE_EMPTY_BASEPLATE":
         raise SystemExit("Creation not confirmed")
     key = os.environ.get("ROBLOX_PROVISIONING_API_KEY")
@@ -15,6 +19,13 @@ def main():
         raise SystemExit("Missing key")
     request = urllib.request.Request(URL, data=json.dumps({"templatePlaceId": 95206881}).encode(),
         headers={"Content-Type": "application/json", "x-api-key": key}, method="POST")
+    # Fixed across runs and revisions. Never release, even after a timeout.
+    try:
+        reserved = create_ref is not None and create_ref(ATTEMPT_REF) is True
+    except Exception:
+        reserved = False
+    if not reserved:
+        raise SystemExit("DEV reservation unavailable or already used")
     try:
         with urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect()).open(request, timeout=30) as response:
             raw = response.read(65537)
@@ -27,9 +38,9 @@ def main():
     except urllib.error.HTTPError as error:
         code = error.code
         status = str(code) if type(code) is int and 300 <= code <= 599 else "other"
-        raise SystemExit("Creation HTTP " + status + "; reconcile in Creator Hub before any retry") from None
+        raise SystemExit("Creation HTTP " + status + "; reconcile in Creator Hub and do not retry") from None
     except Exception:
-        raise SystemExit("Creation outcome unknown; reconcile in Creator Hub before any retry") from None
+        raise SystemExit("Creation outcome unknown; reconcile in Creator Hub and do not retry") from None
     print(json.dumps({"universeId": ids[0], "rootPlaceId": ids[1]}))
     print("Ownership and privacy NOT verified; no deployment authorized")
 
