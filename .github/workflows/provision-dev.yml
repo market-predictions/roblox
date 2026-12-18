@@ -1,0 +1,31 @@
+name: Provision DEV
+on:
+  workflow_dispatch:
+    inputs:
+      template_place_id:
+        description: Verified Roblox template place ID
+        required: true
+        type: string
+      confirmation:
+        description: Type CREATE_PRIVATE_DEV after checking no DEV experience exists
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: roblox-dev-provisioning
+  cancel-in-progress: false
+jobs:
+  provision:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 scripts/provision_dev.py
+        env:
+          TEMPLATE_PLACE_ID: ${{ inputs.template_place_id }}
+          CONFIRM: ${{ inputs.confirmation }}
+          ROBLOX_PROVISIONING_API_KEY: ${{ secrets.ROBLOX_PROVISIONING_API_KEY }}
