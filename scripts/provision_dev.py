@@ -18,7 +18,7 @@ def main():
         raise SystemExit("Missing provisioning secret")
     req = urllib.request.Request(
         "https://apis.roblox.com/universes/v1/universes/create",
-        data=json.dumps({"templatePlaceId": template}).encode(),
+        data=json.dumps({"templatePlaceIdToUse": template}).encode(),
         headers={"x-api-key": key, "Content-Type": "application/json"},
         method="POST",
     )
