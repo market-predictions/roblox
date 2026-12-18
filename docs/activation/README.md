@@ -7,8 +7,9 @@ secret or repository setting is changed. Do not run a creation request as a prob
 
 [Roblox scope catalog](https://create.roblox.com/docs/cloud/reference/scopes.md)
 lists POST /universes/v1/universes/create under universe:write, not
-legacy-universe:manage. The existing verify_roblox_key.py only accepts the
-latter. Never use its success as permission to create. Keep that check intact.
+legacy-universe:manage. The verifier expects one universe scope with only the write operation.
+Legacy, mixed and targeted records fail closed. The fixture is synthetic.
+A metadata match alone proves neither unrestricted access nor creation rights.
 [Roblox OpenAPI](https://create.roblox.com/docs/cloud/openapi.json) identifies
 Places_CreateUniverse, API key support, the optional groupId query and the
 request and response schemas. A reviewer can independently run
