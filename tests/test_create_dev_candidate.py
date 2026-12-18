@@ -1,3 +1,4 @@
+import json
 import os
 import tempfile
 import unittest
@@ -18,6 +19,7 @@ class CreationTests(unittest.TestCase):
             self.opener = context.start()
             self.addCleanup(context.stop)
         self.send = self.opener.return_value.open
+        self.send.return_value.__enter__.return_value.status = 200
         self.read = self.send.return_value.__enter__.return_value.read
 
     def reserve(self, ref):
@@ -48,6 +50,9 @@ class CreationTests(unittest.TestCase):
         with patch("builtins.print") as output:
             v.main(create_ref=self.reserve)
             output.assert_any_call('{"universeId": 123, "rootPlaceId": 456}')
+        req = self.send.call_args.args[0]
+        self.assertEqual(req.full_url, "https://apis.roblox.com/universes/v1/universes/create")
+        self.assertEqual(json.loads(req.data), {"templatePlaceId": 95206881, "isPublish": False})
         self.assert_locked()
 
     def test_timeout(self):
@@ -75,3 +80,39 @@ class CreationTests(unittest.TestCase):
                 self.assert_locked()
                 self.marker.unlink()
                 self.send.reset_mock()
+
+    def test_create_only_marker(self):
+        sha = "a" * 40
+        response = self.send.return_value.__enter__.return_value
+        response.status = 201
+        self.read.return_value = json.dumps({
+            "ref": v.ATTEMPT_REF, "object": {"type": "commit", "sha": sha}
+        }).encode()
+        self.assertTrue(v.reserve_github(v.ATTEMPT_REF, token="stub", sha=sha))
+        req = self.send.call_args.args[0]
+        self.assertEqual(req.method, "POST")
+        self.assertEqual(req.full_url, "https://api.github.com/repos/market-predictions/roblox/git/refs")
+        self.assertEqual(json.loads(req.data), {"ref": v.ATTEMPT_REF, "sha": sha})
+        self.assertFalse(v.reserve_github(v.ATTEMPT_REF, token="stub", sha="b" * 40))
+        self.assertFalse(v.reserve_github("other", token="stub", sha=sha))
+        self.assertEqual(self.send.call_count, 2)
+
+    def test_github_errors_never_reach_roblox(self):
+        def reserve(ref):
+            return v.reserve_github(ref, token="stub", sha="a" * 40)
+
+        for error in (TimeoutError(), HTTPError("mock", 409, "conflict", {}, None),
+                      HTTPError("mock", 422, "exists", {}, None), None):
+            self.send.reset_mock()
+            self.send.side_effect = error
+            with self.assertRaisesRegex(SystemExit, "reservation"):
+                v.main(create_ref=reserve)
+            self.send.assert_called_once()
+            self.assertEqual(self.send.call_args.args[0].host, "api.github.com")
+
+    def test_unexpected_status(self):
+        self.send.return_value.__enter__.return_value.status = 202
+        self.read.return_value = b'{"universeId":123,"rootPlaceId":456}'
+        with self.assertRaisesRegex(SystemExit, "outcome unknown"):
+            v.main(create_ref=self.reserve)
+        self.assert_locked()
