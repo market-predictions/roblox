@@ -1,25 +1,50 @@
 {
-  "name": "RobloxFactory",
+  "name": "RobloxBuildPoC",
   "tree": {
     "$className": "DataModel",
-    "ServerScriptService": {
-      "$className": "ServerScriptService",
-      "Server": {
-        "$path": "src/server"
-      }
-    },
     "ReplicatedStorage": {
-      "$className": "ReplicatedStorage",
       "Shared": {
         "$path": "src/shared"
       }
     },
+    "ServerScriptService": {
+      "Server": {
+        "$path": "src/server"
+      }
+    },
     "StarterPlayer": {
-      "$className": "StarterPlayer",
       "StarterPlayerScripts": {
-        "$className": "StarterPlayerScripts",
         "Client": {
           "$path": "src/client"
+        }
+      }
+    },
+    "Workspace": {
+      "Baseplate": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            64,
+            1,
+            64
+          ],
+          "Position": [
+            0,
+            -0.5,
+            0
+          ]
+        }
+      },
+      "SpawnLocation": {
+        "$className": "SpawnLocation",
+        "$properties": {
+          "Anchored": true,
+          "Position": [
+            0,
+            1,
+            0
+          ]
         }
       }
     }
