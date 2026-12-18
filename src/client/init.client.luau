@@ -1,0 +1,2 @@
+--!strict
+-- Client entry point; no gameplay yet.
