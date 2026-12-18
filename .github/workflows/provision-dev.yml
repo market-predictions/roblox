@@ -1,0 +1,12 @@
+name: Provision DEV (blocked)
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  blocked:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - run: |
+          echo 'Provisioning disabled pending verified API contract, privacy and ownership, independent review and owner approval.'
+          exit 1
