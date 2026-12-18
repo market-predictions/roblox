@@ -1,0 +1,10 @@
+-- Lune supports filesystem requires, unlike Roblox's runtime.
+-- selene: allow(incorrect_standard_library_use)
+local Score = require("../src/shared/Score")
+assert(Score.add(0, 1) == 1, "initial score")
+assert(Score.add(10, 5) == 15, "increment")
+assert(Score.add(10, 0) == 10, "zero increment")
+assert(not pcall(Score.add, 0, -1), "reject negative points")
+assert(not pcall(Score.add, 0, 0.5), "reject fractional points")
+assert(not pcall(Score.add, -1, 1), "reject negative score")
+print("Score unit tests passed")

@@ -1,0 +1,40 @@
+name: Technical Build PoC
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Install pinned tools
+        run: |
+          cargo install rojo --version 7.4.4 --locked
+          cargo install selene --version 0.27.1 --locked
+          cargo install lune --version 0.8.9 --locked
+          rojo --version
+          selene --version
+          lune --version
+      - name: Lint and unit tests
+        run: |
+          selene src tests
+          lune run tests/score.luau
+      - name: Build and verify
+        run: |
+          mkdir -p dist
+          rojo build default.project.json -o dist/game.rbxlx
+          python3 scripts/verify_build.py dist/game.rbxlx
+          git rev-parse HEAD > dist/source-sha.txt
+          (cd dist && sha256sum game.rbxlx > SHA256SUMS && sha256sum -c SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: roblox-place-${{ github.event.pull_request.head.sha || github.sha }}
+          path: dist/
+          if-no-files-found: error
