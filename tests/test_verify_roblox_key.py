@@ -38,7 +38,7 @@ class VerifyTests(unittest.TestCase):
     def test_failure_no_retry(self):
         with patch.dict("os.environ", {"ROBLOX_PROVISIONING_API_KEY":"fake"}, clear=True), patch("urllib.request.build_opener") as opener:
             opener.return_value.open.side_effect = TimeoutError("sensitive")
-            with self.assertRaisesRegex(SystemExit, "no response details logged"):
+            with self.assertRaisesRegex(SystemExit, "transport; no response details logged"):
                 v.main()
             opener.return_value.open.assert_called_once()
 
@@ -56,13 +56,14 @@ class VerifyTests(unittest.TestCase):
                 opener.return_value.open.side_effect = failure
                 with self.assertRaises(SystemExit) as exc:
                     v.main()
+                self.assertIn(f"HTTP {failure.code}", str(exc.exception))
                 self.assertNotIn('CANARY', str(exc.exception) + out.getvalue() + err.getvalue())
                 opener.return_value.open.assert_called_once()
 
     def test_invalid_and_oversized_response(self):
-        for raw in (b'CANARY', b'{}' + b' ' * 65535):
+        for raw, category in ((b'CANARY', "invalid JSON"), (b'{}' + b' ' * 65535, "response too large")):
             with patch.dict('os.environ', {'ROBLOX_PROVISIONING_API_KEY':'CANARY'}, clear=True), patch('urllib.request.build_opener') as opener:
                 opener.return_value.open.return_value.__enter__.return_value.read.return_value = raw
-                with self.assertRaisesRegex(SystemExit, 'no response details logged'):
+                with self.assertRaisesRegex(SystemExit, category + '; no response details logged'):
                     v.main()
                 opener.return_value.open.assert_called_once()
