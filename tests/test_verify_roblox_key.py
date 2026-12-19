@@ -14,9 +14,18 @@ class VerifyTests(unittest.TestCase):
         self.assertFalse(v.assess([]))
 
     def test_scope(self):
-        scope = {"name":"legacy-universe","operations":["manage"]}
+        scope = {"name":"universe","operations":["write"]}
         self.assertTrue(v.assess_scope({"scopes":[scope]}))
-        for scopes in (None, [], [scope, scope], [{"name":"legacy-universe","operations":["read"]}], [{"name":"legacy-universe","operations":["manage","write"]}], [{"name":"legacy-universe","operations":["manage"],"universeIds":["*"]}]):
+        legacy = {"name": "legacy-universe", "operations": ["manage"]}
+        for scopes in (
+            None, [], [scope, scope], [legacy], [scope, legacy],
+            [scope | {"operations": ["read"]}],
+            [scope | {"operations": ["publish"]}],
+            [scope | {"operations": ["write", "read"]}],
+            [scope | {"universeIds": ["*"]}],
+            [scope | {"universeIds": ["123"]}],
+            [scope | {"name": "universe.place"}],
+        ):
             self.assertFalse(v.assess_scope({"scopes":scopes}))
 
     def test_missing_key(self):
@@ -28,7 +37,7 @@ class VerifyTests(unittest.TestCase):
     def test_request(self):
         with patch.dict("os.environ", {"ROBLOX_PROVISIONING_API_KEY":"fake"}, clear=True), patch("urllib.request.build_opener") as opener:
             response = opener.return_value.open.return_value.__enter__.return_value
-            response.read.return_value = b'{"authorizedUserId":12222313988,"enabled":true,"expired":false,"expirationTimeUtc":"2099-01-01T00:00:00Z","scopes":[{"name":"legacy-universe","operations":["manage"]}]}'
+            response.read.return_value = b'{"authorizedUserId":12222313988,"enabled":true,"expired":false,"expirationTimeUtc":"2099-01-01T00:00:00Z","scopes":[{"name":"universe","operations":["write"]}]}'
             v.main()
             request = opener.return_value.open.call_args.args[0]
             self.assertEqual(request.full_url, v.URL)

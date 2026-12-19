@@ -43,10 +43,10 @@ def assess(data):
     return all(identity_checks(data).values())
 
 def assess_scope(data):
-    # Official scope catalog: legacy-universe:manage, no resource target.
+    # Accept only the expected metadata shape. Effective access remains unproven.
     scopes = data.get("scopes") if isinstance(data, dict) else None
     return (isinstance(scopes, list) and len(scopes) == 1
-            and scopes[0] == {"name": "legacy-universe", "operations": ["manage"]})
+            and scopes[0] == {"name": "universe", "operations": ["write"]})
 
 def main():
     key = os.environ.get("ROBLOX_PROVISIONING_API_KEY")
@@ -76,8 +76,8 @@ def main():
         failed = ", ".join(name for name, ok in identity_checks(data).items() if not ok)
         raise SystemExit("Identity or validity not verified: " + failed)
     if not assess_scope(data):
-        raise SystemExit("Expected exclusive management scope not verified")
-    print("Expected authorized user, key validity and exclusive management scope verified; creation authorization not proven")
+        raise SystemExit("Expected exclusive universe:write scope not verified")
+    print("Expected authorized user, key validity and exclusive universe:write scope verified; creation authorization not proven")
 
 if __name__ == "__main__":
     main()

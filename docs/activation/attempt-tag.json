@@ -1,0 +1,13 @@
+{
+  "name": "Preserve DEV attempt for 12222313988",
+  "target": "tag",
+  "enforcement": "active",
+  "bypass_actors": [],
+  "conditions": {
+    "ref_name": {
+      "include": ["refs/tags/provision-dev-12222313988-attempted"],
+      "exclude": []
+    }
+  },
+  "rules": [{"type": "update"}, {"type": "deletion"}]
+}
