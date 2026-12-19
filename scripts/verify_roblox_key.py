@@ -48,6 +48,27 @@ def assess_scope(data):
     return (isinstance(scopes, list) and len(scopes) == 1
             and scopes[0] == {"name": "universe", "operations": ["write"]})
 
+def scope_diagnostics(data):
+    """Fixed labels only: never emit response values or arbitrary field names."""
+    scopes = data.get("scopes") if isinstance(data, dict) else None
+    if not isinstance(scopes, list):
+        return "scopes_not_list"
+    labels = ["count_empty" if not scopes else "count_one" if len(scopes) == 1 else "count_multiple"]
+    for entry in scopes[:8]:
+        if not isinstance(entry, dict):
+            labels.append("entry_not_object")
+            continue
+        name = entry.get("name")
+        ops = entry.get("operations")
+        labels.append("name_universe" if name == "universe" else "name_legacy" if name == "legacy-universe" else "name_other")
+        labels.append("ops_write" if ops == ["write"] else "ops_qualified_write" if ops == ["universe:write"] else "ops_empty" if ops == [] else "ops_other")
+        labels.append("extra_fields" if set(entry) - {"name", "operations"} else "no_extra_fields")
+        for field in ("universeIds", "targetResourceSpecifier", "resourceIds", "targetResourceSpecifiers"):
+            if field in entry:
+                value = entry[field]
+                labels.append(field + ("_empty" if value in (None, "", [], {}) else "_present"))
+    return ", ".join(labels)
+
 def main():
     key = os.environ.get("ROBLOX_PROVISIONING_API_KEY")
     if not key:
@@ -76,7 +97,7 @@ def main():
         failed = ", ".join(name for name, ok in identity_checks(data).items() if not ok)
         raise SystemExit("Identity or validity not verified: " + failed)
     if not assess_scope(data):
-        raise SystemExit("Expected exclusive universe:write scope not verified")
+        raise SystemExit("Expected exclusive universe:write scope not verified: " + scope_diagnostics(data))
     print("Expected authorized user, key validity and exclusive universe:write scope verified; creation authorization not proven")
 
 if __name__ == "__main__":
