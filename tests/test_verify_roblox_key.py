@@ -95,3 +95,15 @@ class VerifyTests(unittest.TestCase):
                 v.main()
             self.assertEqual(str(exc.exception), "Identity or validity not verified: authorized_user, future_expiration")
             opener.return_value.open.assert_called_once()
+
+    def test_scope_diagnostics_redacted(self):
+        scope = {"name": "universe", "operations": ["universe:write"], "universeIds": [], "CANARY": "CANARY"}
+        data = {"scopes": [scope, {"name": "CANARY", "operations": ["CANARY"]}]}
+        result = v.scope_diagnostics(data)
+        self.assertIn("count_multiple", result)
+        self.assertIn("ops_qualified_write", result)
+        self.assertIn("universeIds_empty", result)
+        self.assertNotIn("CANARY", result)
+        self.assertFalse(v.assess_scope(data))
+        self.assertEqual(v.scope_diagnostics({"scopes": "CANARY"}), "scopes_not_list")
+        self.assertIn("entry_not_object", v.scope_diagnostics({"scopes": ["CANARY"]}))
